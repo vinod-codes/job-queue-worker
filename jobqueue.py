@@ -212,3 +212,31 @@ class JobQueue:
 
 
 # ---------------------------------------------------------------------------
+# Job handlers. Each takes the claimed job dict (with parsed payload in
+# job["payload_dict"]) and the base directory where output files go.
+# Raising an exception means "this attempt failed".
+# ---------------------------------------------------------------------------
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "report"
+
+
+def handle_send_email(job: dict, base_dir: str) -> None:
+    """Simulated email: append the message to sent_mail.log.
+
+    No real mail is sent — this is a portfolio demo, and a queue worker
+    should never need live credentials to be testable.
+    """
+    payload = job["payload_dict"]
+    for field in ("to", "subject", "body"):
+        if field not in payload:
+            raise ValueError(f"send-email payload is missing '{field}'")
+    log_path = os.path.join(base_dir, "sent_mail.log")
+    line = (
+        f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] To: {payload['to']} | "
+        f"Subject: {payload['subject']} | Body: {payload['body']}\n"
+    )
+    with open(log_path, "a", encoding="utf-8") as f:
+        f.write(line)
+
+
