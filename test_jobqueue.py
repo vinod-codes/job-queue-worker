@@ -55,3 +55,15 @@ class JobQueueTestCase(unittest.TestCase):
         self.assertIn("Weekly Summary", content)
         self.assertIn("10 signups", content)
 
+    # -- retries ----------------------------------------------------------
+    def test_flaky_job_retries_then_succeeds(self):
+        self.queue.enqueue("flaky", {})
+        self._run()
+        jobs = self.queue.list_jobs()
+        self.assertEqual(jobs[0]["status"], "done")
+        # Two failed attempts, then success on the third.
+        self.assertEqual(jobs[0]["attempts"], 2)
+        report = os.path.join(self.tmp, "reports",
+                              f"flaky-job-{jobs[0]['id']}.txt")
+        self.assertTrue(os.path.exists(report))
+
