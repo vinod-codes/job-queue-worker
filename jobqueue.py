@@ -400,3 +400,42 @@ def cmd_failed(args) -> int:
     return 0
 
 
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="jobqueue",
+        description="SQLite-backed background job queue with retries "
+                    "and a dead-letter queue.",
+    )
+    parser.add_argument("--db", default="queue.db",
+                        help="path to the SQLite database (default: queue.db)")
+    parser.add_argument("--dir", default=".",
+                        help="directory for output files such as sent_mail.log"
+                             " and reports/ (default: current directory)")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_enq = sub.add_parser("enqueue", help="add a job to the queue")
+    p_enq.add_argument("--type", required=True, choices=sorted(HANDLERS),
+                       help="job type")
+    p_enq.add_argument("--payload", required=True,
+                       help="job payload as a JSON object string")
+    p_enq.add_argument("--idempotency-key", default=None,
+                       help="if this key was used before, the job is ignored")
+    p_enq.set_defaults(func=cmd_enqueue)
+
+    p_work = sub.add_parser("worker", help="run jobs from the queue")
+    p_work.add_argument("--watch", action="store_true",
+                        help="keep polling forever instead of exiting "
+                             "when the queue drains")
+    p_work.set_defaults(func=cmd_worker)
+
+    p_list = sub.add_parser("list", help="show jobs, optionally by status")
+    p_list.add_argument("--status", default=None,
+                        choices=["pending", "running", "done", "dead"],
+                        help="filter by status")
+    p_list.set_defaults(func=cmd_list)
+
+    sub.add_parser("failed", help="show dead-letter jobs").set_defaults(
+        func=cmd_failed)
+    return parser
+
+
