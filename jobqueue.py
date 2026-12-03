@@ -291,3 +291,43 @@ HANDLERS = {
 
 
 # ---------------------------------------------------------------------------
+# Worker loop
+# ---------------------------------------------------------------------------
+
+def run_worker(queue: JobQueue, base_dir: str,
+               watch: bool = False, poll_interval: float = 0.2) -> int:
+    """Run jobs until the queue is empty (or forever with --watch).
+
+    Returns the number of jobs processed.
+    """
+    processed = 0
+    while True:
+        job = queue.claim()
+        if job is None:
+            if not queue.has_unfinished():
+                if not watch:
+                    break
+                time.sleep(poll_interval)
+                continue
+            # Jobs exist but are in backoff (not ready yet): wait for them.
+            time.sleep(poll_interval)
+            continue
+        job["payload_dict"] = json.loads(job["payload"])
+        handler = HANDLERS.get(job["type"])
+        if handler is None:
+            queue.fail(job["id"], f"unknown job type: {job['type']}")
+            print(f"job {job['id']}: unknown type {job['type']!r} — failed")
+            continue
+        try:
+            handler(job, base_dir)
+        except Exception as exc:  # noqa: BLE001 - any handler error = retry
+            queue.fail(job["id"], str(exc))
+            print(f"job {job['id']} ({job['type']}): attempt failed — {exc}")
+        else:
+            queue.complete(job["id"])
+            print(f"job {job['id']} ({job['type']}): done")
+            processed += 1
+    return processed
+
+
+# ---------------------------------------------------------------------------
