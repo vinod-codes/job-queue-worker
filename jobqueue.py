@@ -146,3 +146,10 @@ class JobQueue:
             self.conn.execute("ROLLBACK")
             raise
 
+    def complete(self, job_id: int) -> None:
+        self.conn.execute(
+            "UPDATE jobs SET status = 'done', updated_at = ? WHERE id = ?",
+            (_now(), job_id),
+        )
+        self.conn.commit()
+
