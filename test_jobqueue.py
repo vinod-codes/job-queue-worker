@@ -43,3 +43,15 @@ class JobQueueTestCase(unittest.TestCase):
         self.assertIn("a@example.com", content)
         self.assertIn("Hi", content)
 
+    def test_generate_report_writes_file(self):
+        self.queue.enqueue(
+            "generate-report",
+            {"title": "Weekly Summary", "lines": ["10 signups", "2 churned"]},
+        )
+        self._run()
+        report = os.path.join(self.tmp, "reports", "weekly-summary.txt")
+        with open(report, encoding="utf-8") as f:
+            content = f.read()
+        self.assertIn("Weekly Summary", content)
+        self.assertIn("10 signups", content)
+
