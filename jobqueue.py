@@ -183,4 +183,32 @@ class JobQueue:
             )
         self.conn.commit()
 
-    
+    # -- inspection -------------------------------------------------------
+    def list_jobs(self, status: str | None = None) -> list[dict]:
+        if status:
+            rows = self.conn.execute(
+                "SELECT * FROM jobs WHERE status = ? ORDER BY id",
+                (status,),
+            ).fetchall()
+        else:
+            rows = self.conn.execute(
+                "SELECT * FROM jobs ORDER BY id"
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def list_dead(self) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT * FROM dead_letter ORDER BY id"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def has_unfinished(self) -> bool:
+        """True if any job is still pending (even if it is in backoff)."""
+        row = self.conn.execute(
+            "SELECT COUNT(*) AS n FROM jobs"
+            " WHERE status IN ('pending', 'running')"
+        ).fetchone()
+        return row["n"] > 0
+
+
+# ---------------------------------------------------------------------------
