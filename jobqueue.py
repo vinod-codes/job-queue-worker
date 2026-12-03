@@ -240,3 +240,19 @@ def handle_send_email(job: dict, base_dir: str) -> None:
         f.write(line)
 
 
+def handle_generate_report(job: dict, base_dir: str) -> None:
+    """Write a small text report file into reports/."""
+    payload = job["payload_dict"]
+    if "title" not in payload:
+        raise ValueError("generate-report payload is missing 'title'")
+    reports_dir = os.path.join(base_dir, "reports")
+    os.makedirs(reports_dir, exist_ok=True)
+    filename = f"{_slug(payload['title'])}.txt"
+    path = os.path.join(reports_dir, filename)
+    lines = payload.get("lines", [])
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(f"{payload['title']}\n{'=' * len(payload['title'])}\n\n")
+        for line in lines:
+            f.write(f"- {line}\n")
+
+
