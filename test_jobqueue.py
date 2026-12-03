@@ -25,3 +25,21 @@ class JobQueueTestCase(unittest.TestCase):
     def _run(self):
         return run_worker(self.queue, self.tmp)
 
+    # -- happy path ------------------------------------------------------
+    def test_enqueue_then_worker_completes_send_email(self):
+        job_id, created = self.queue.enqueue(
+            "send-email",
+            {"to": "a@example.com", "subject": "Hi", "body": "Hello"},
+        )
+        self.assertTrue(created)
+        self._run()
+        jobs = self.queue.list_jobs()
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["status"], "done")
+        self.assertEqual(jobs[0]["attempts"], 0)
+        log = os.path.join(self.tmp, "sent_mail.log")
+        with open(log, encoding="utf-8") as f:
+            content = f.read()
+        self.assertIn("a@example.com", content)
+        self.assertIn("Hi", content)
+
