@@ -88,4 +88,32 @@ class JobQueue:
     def close(self):
         self.conn.close()
 
+    # -- enqueue ---------------------------------------------------------
+    def enqueue(self, job_type: str, payload: dict,
+                idempotency_key: str | None = None) -> tuple[int, bool]:
+        """Insert a job. Returns (job_id, created).
+
+        If ``idempotency_key`` was already used, the existing job id is
+        returned and ``created`` is False — the duplicate is ignored.
+        """
+        now = _now()
+        try:
+            cur = self.conn.execute(
+                "INSERT INTO jobs (type, payload, idempotency_key,"
+                " created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+                (job_type, json.dumps(payload), idempotency_key, now, now),
+            )
+            self.conn.commit()
+            return cur.lastrowid, True
+        except sqlite3.IntegrityError:
+            # UNIQUE constraint on idempotency_key fired: duplicate enqueue.
+            # The failed INSERT left the connection inside a transaction,
+            # so roll back before doing anything else.
+            self.conn.rollback()
+            row = self.conn.execute(
+                "SELECT id FROM jobs WHERE idempotency_key = ?",
+                (idempotency_key,),
+            ).fetchone()
+            return row["id"], False
+
     
