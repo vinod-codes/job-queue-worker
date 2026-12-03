@@ -1,0 +1,46 @@
+"""job-queue-worker — a small SQLite-backed background job queue.
+
+What it is
+----------
+A background job queue you can run from the command line. Jobs are stored
+in SQLite, picked up by worker processes, retried with exponential backoff
+when they fail, and moved to a dead-letter table when they run out of
+retries. Duplicate submissions with the same idempotency key are ignored,
+so enqueueing the same job twice only ever runs it once.
+
+Why SQLite + threads instead of Redis/Celery?
+---------------------------------------------
+For a small service (or a portfolio project) SQLite is enough: it is a
+single file, needs no server, and its transactions give us exactly what a
+queue needs — a worker can claim a job atomically, so two workers can never
+run the same job. The design here (claim inside a transaction, retry with
+backoff, dead-letter queue) is the same shape as production queues, just
+without the extra infrastructure.
+
+Usage
+-----
+    python jobqueue.py enqueue --type send-email \
+        --payload '{"to": "a@example.com", "subject": "Hi", "body": "Hello"}'
+    python jobqueue.py worker            # drains the queue, then exits
+    python jobqueue.py worker --watch    # keeps polling forever
+    python jobqueue.py list              # all jobs, or: list --status failed
+    python jobqueue.py failed            # dead-letter jobs
+
+Only the Python standard library is used (sqlite3, threading-free design:
+workers are separate processes; the claim transaction is what makes them
+safe to run side by side).
+"""
+
+import argparse
+import json
+import os
+import re
+import sqlite3
+import sys
+import time
+
+MAX_ATTEMPTS = 3
+# Backoff after a failed attempt: attempt 1 -> 1s, attempt 2 -> 2s.
+# After attempt 3 the job is dead-lettered, so there is no 4s wait.
+BACKOFF_BASE_SECONDS = 1.0
+
