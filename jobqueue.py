@@ -256,3 +256,24 @@ def handle_generate_report(job: dict, base_dir: str) -> None:
             f.write(f"- {line}\n")
 
 
+def handle_flaky(job: dict, base_dir: str) -> None:
+    """Fails on attempts 1 and 2, succeeds on attempt 3.
+
+    This is the retry demo: the worker's backoff + retry logic is what
+    turns this job from 'failing' into 'done'. ``job['attempts']`` is the
+    number of attempts already made, so on the third run it is 2.
+    """
+    if job["attempts"] < 2:
+        raise RuntimeError(
+            f"simulated transient failure (attempt {job['attempts'] + 1} of 3)"
+        )
+    reports_dir = os.path.join(base_dir, "reports")
+    os.makedirs(reports_dir, exist_ok=True)
+    path = os.path.join(reports_dir, f"flaky-job-{job['id']}.txt")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(
+            f"Flaky job {job['id']} succeeded on attempt"
+            f" {job['attempts'] + 1} after 2 simulated failures.\n"
+        )
+
+
