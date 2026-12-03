@@ -153,3 +153,34 @@ class JobQueue:
         )
         self.conn.commit()
 
+    def fail(self, job_id: int, error: str) -> None:
+        """Record a failed attempt. Retries with backoff, or dead-letters."""
+        row = self.conn.execute(
+            "SELECT * FROM jobs WHERE id = ?", (job_id,)
+        ).fetchone()
+        attempts = row["attempts"] + 1
+        now = _now()
+        if attempts >= row["max_attempts"]:
+            # Out of retries: move to the dead-letter table.
+            self.conn.execute(
+                "INSERT INTO dead_letter (job_id, type, payload, attempts,"
+                " error, failed_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (job_id, row["type"], row["payload"], attempts, error, now),
+            )
+            self.conn.execute(
+                "UPDATE jobs SET status = 'dead', attempts = ?,"
+                " last_error = ?, updated_at = ? WHERE id = ?",
+                (attempts, error, now, job_id),
+            )
+        else:
+            # Exponential backoff: 1s after attempt 1, 2s after attempt 2.
+            delay = self.backoff_base * (2 ** (attempts - 1))
+            self.conn.execute(
+                "UPDATE jobs SET status = 'pending', attempts = ?,"
+                " last_error = ?, next_run_at = ?, updated_at = ?"
+                " WHERE id = ?",
+                (attempts, error, now + delay, now, job_id),
+            )
+        self.conn.commit()
+
+    
