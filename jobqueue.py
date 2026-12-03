@@ -74,3 +74,18 @@ def _now() -> float:
     return time.time()
 
 
+class JobQueue:
+    """Thin wrapper around the SQLite database holding the jobs."""
+
+    def __init__(self, db_path: str, backoff_base: float = BACKOFF_BASE_SECONDS):
+        self.db_path = db_path
+        self.backoff_base = backoff_base
+        self.conn = sqlite3.connect(db_path)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.executescript(SCHEMA)
+        self.conn.commit()
+
+    def close(self):
+        self.conn.close()
+
+    
