@@ -44,3 +44,33 @@ MAX_ATTEMPTS = 3
 # After attempt 3 the job is dead-lettered, so there is no 4s wait.
 BACKOFF_BASE_SECONDS = 1.0
 
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS jobs (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    type             TEXT    NOT NULL,
+    payload          TEXT    NOT NULL,   -- JSON
+    status           TEXT    NOT NULL DEFAULT 'pending',
+    attempts         INTEGER NOT NULL DEFAULT 0,
+    max_attempts     INTEGER NOT NULL DEFAULT 3,
+    idempotency_key  TEXT    UNIQUE,
+    next_run_at      REAL    NOT NULL DEFAULT 0,  -- unix time; 0 = ready now
+    last_error       TEXT,
+    created_at       REAL    NOT NULL,
+    updated_at       REAL    NOT NULL
+);
+CREATE TABLE IF NOT EXISTS dead_letter (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_id     INTEGER NOT NULL,
+    type       TEXT    NOT NULL,
+    payload    TEXT    NOT NULL,   -- JSON
+    attempts   INTEGER NOT NULL,
+    error      TEXT,
+    failed_at  REAL    NOT NULL
+);
+"""
+
+
+def _now() -> float:
+    return time.time()
+
+
