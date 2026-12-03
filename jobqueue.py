@@ -277,3 +277,17 @@ def handle_flaky(job: dict, base_dir: str) -> None:
         )
 
 
+def handle_fail_always(job: dict, base_dir: str) -> None:
+    """Always fails — used to prove the dead-letter path works."""
+    raise RuntimeError("simulated permanent failure")
+
+
+HANDLERS = {
+    "send-email": handle_send_email,
+    "generate-report": handle_generate_report,
+    "flaky": handle_flaky,
+    "fail-always": handle_fail_always,
+}
+
+
+# ---------------------------------------------------------------------------
