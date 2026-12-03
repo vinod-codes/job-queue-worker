@@ -331,3 +331,34 @@ def run_worker(queue: JobQueue, base_dir: str,
 
 
 # ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+def _fmt_time(ts: float) -> str:
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts))
+
+
+def cmd_enqueue(args) -> int:
+    try:
+        payload = json.loads(args.payload)
+    except json.JSONDecodeError as exc:
+        print(f"error: --payload is not valid JSON: {exc}", file=sys.stderr)
+        return 2
+    if not isinstance(payload, dict):
+        print("error: --payload must be a JSON object", file=sys.stderr)
+        return 2
+    if args.type not in HANDLERS:
+        print(f"error: unknown job type {args.type!r} "
+              f"(known: {', '.join(sorted(HANDLERS))})", file=sys.stderr)
+        return 2
+    queue = JobQueue(args.db)
+    job_id, created = queue.enqueue(args.type, payload, args.idempotency_key)
+    queue.close()
+    if created:
+        print(f"enqueued job {job_id} ({args.type})")
+    else:
+        print(f"duplicate idempotency key {args.idempotency_key!r}: "
+              f"ignored, existing job is {job_id}")
+    return 0
+
+
