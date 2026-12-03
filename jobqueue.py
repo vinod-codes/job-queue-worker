@@ -362,3 +362,41 @@ def cmd_enqueue(args) -> int:
     return 0
 
 
+def cmd_worker(args) -> int:
+    queue = JobQueue(args.db)
+    try:
+        processed = run_worker(queue, args.dir, watch=args.watch)
+    finally:
+        queue.close()
+    print(f"worker finished: {processed} job(s) completed")
+    return 0
+
+
+def cmd_list(args) -> int:
+    queue = JobQueue(args.db)
+    jobs = queue.list_jobs(args.status)
+    queue.close()
+    if not jobs:
+        print("no jobs" + (f" with status {args.status!r}" if args.status else ""))
+        return 0
+    print(f"{'id':>4}  {'type':<16} {'status':<8} {'att':>3}  payload")
+    for job in jobs:
+        print(f"{job['id']:>4}  {job['type']:<16} {job['status']:<8} "
+              f"{job['attempts']:>3}  {job['payload']}")
+    return 0
+
+
+def cmd_failed(args) -> int:
+    queue = JobQueue(args.db)
+    dead = queue.list_dead()
+    queue.close()
+    if not dead:
+        print("dead-letter queue is empty")
+        return 0
+    print(f"{'id':>4}  {'job':>4}  {'type':<16} {'att':>3}  error")
+    for row in dead:
+        print(f"{row['id']:>4}  {row['job_id']:>4}  {row['type']:<16} "
+              f"{row['attempts']:>3}  {row['error']}")
+    return 0
+
+
