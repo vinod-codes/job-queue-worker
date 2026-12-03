@@ -116,4 +116,33 @@ class JobQueue:
             ).fetchone()
             return row["id"], False
 
-    
+    # -- claiming (the part that must be race-free) -----------------------
+    def claim(self) -> dict | None:
+        """Atomically claim one ready job and mark it 'running'.
+
+        BEGIN IMMEDIATE takes a write lock up front, so even if two worker
+        processes call claim() at the same instant, only one of them can
+        pick a given row. The other blocks until the first commits, then
+        sees the job is already 'running' and picks a different one.
+        """
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            row = self.conn.execute(
+                "SELECT * FROM jobs WHERE status = 'pending'"
+                " AND next_run_at <= ? ORDER BY created_at ASC LIMIT 1",
+                (_now(),),
+            ).fetchone()
+            if row is None:
+                self.conn.execute("COMMIT")
+                return None
+            self.conn.execute(
+                "UPDATE jobs SET status = 'running', updated_at = ?"
+                " WHERE id = ?",
+                (_now(), row["id"]),
+            )
+            self.conn.execute("COMMIT")
+            return dict(row)
+        except Exception:
+            self.conn.execute("ROLLBACK")
+            raise
+
