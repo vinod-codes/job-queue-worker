@@ -4,3 +4,12 @@ venv/
 *.db
 *.pyc
 .pytest_cache/
+
+# Secrets / environment (never commit real credentials)
+.env
+.env.*
+!.env.example
+
+# Generated demo outputs (created on first run)
+sent_mail.log
+reports/

@@ -93,8 +93,8 @@ Concurrency was verified too: 8 jobs enqueued, then two worker processes started
 job-queue-worker/
 ├── jobqueue.py         # queue, handlers, worker loop, CLI
 ├── test_jobqueue.py    # 5 tests
-├── sent_mail.log       # demo output: simulated sent mail
-└── reports/            # demo output: generated reports
+├── sent_mail.log       # (generated) demo output: simulated sent mail, created on first run
+└── reports/            # (generated) demo output: generated reports, created on first run
 ```
 
 ## Testing

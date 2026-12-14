@@ -67,3 +67,39 @@ class JobQueueTestCase(unittest.TestCase):
                               f"flaky-job-{jobs[0]['id']}.txt")
         self.assertTrue(os.path.exists(report))
 
+    def test_always_failing_job_ends_in_dead_letter(self):
+        self.queue.enqueue("fail-always", {})
+        self._run()
+        jobs = self.queue.list_jobs()
+        self.assertEqual(jobs[0]["status"], "dead")
+        self.assertEqual(jobs[0]["attempts"], jobqueue.MAX_ATTEMPTS)
+        dead = self.queue.list_dead()
+        self.assertEqual(len(dead), 1)
+        self.assertEqual(dead[0]["job_id"], jobs[0]["id"])
+        self.assertIn("permanent failure", dead[0]["error"])
+
+    # -- idempotency ------------------------------------------------------
+    def test_duplicate_idempotency_key_runs_only_once(self):
+        first_id, first_created = self.queue.enqueue(
+            "send-email",
+            {"to": "b@example.com", "subject": "Once", "body": "x"},
+            idempotency_key="welcome-b",
+        )
+        second_id, second_created = self.queue.enqueue(
+            "send-email",
+            {"to": "b@example.com", "subject": "Once", "body": "x"},
+            idempotency_key="welcome-b",
+        )
+        self.assertTrue(first_created)
+        self.assertFalse(second_created)
+        self.assertEqual(first_id, second_id)
+        self.assertEqual(len(self.queue.list_jobs()), 1)
+        self._run()
+        log = os.path.join(self.tmp, "sent_mail.log")
+        with open(log, encoding="utf-8") as f:
+            lines = [line for line in f if line.strip()]
+        self.assertEqual(len(lines), 1, "the email must be sent exactly once")
+
+
+if __name__ == "__main__":
+    unittest.main()
